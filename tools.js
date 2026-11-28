@@ -12,22 +12,22 @@ for(const [view,colorCount] of [['point',1],['cumulative',3]]) {
 function add(parent,tag,text) {
  const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;
 }
-export async function renderTools(container) {
+export async function renderTools(container, toolId) {
  const panel=add(container,'section','');
- panel.className='panel';
- add(panel,'h1','ארגז הכלים');
+ panel.className=toolId ? 'lesson-card' : 'panel';
+ add(panel,toolId ? 'h2' : 'h1',toolId ? 'בדקו את ההבנה' : 'ארגז הכלים');
  try {
   const response=await fetch('./data/tools.json');
   if(!response.ok)throw Error('Missing tools');
   const tools=await response.json();
-  const label=add(panel,'label','בחירת כלי');
-  const select=add(label,'select','');
+  const select = toolId ? null : add(add(panel,'label','בחירת כלי'),'select','');
+  if (select) for (const tool of tools) select.add(new Option(tool.title,tool.id));
   const body=add(panel,'article','');
-  for(const tool of tools)select.add(new Option(tool.title,tool.id));
   function render(){
    body.replaceChildren();
-   const tool=tools.find(t=>t.id===select.value);
-   add(body,'h2',tool.prompt);
+   const tool=tools.find(t=>t.id===(toolId ?? select.value));
+   if (!tool) throw Error('Unknown tool');
+   add(body,toolId ? 'h3' : 'h2',tool.prompt);
    const choices=add(body,'div','');choices.className='choices';
    const result=add(body,'div','');result.setAttribute('aria-live','polite');
    tool.options.forEach(([name,formula,notes,diagram])=>{
@@ -44,6 +44,7 @@ export async function renderTools(container) {
     };
    });
   }
-  select.onchange=render;render();
+  if (select) select.onchange=render;
+  render();
  } catch { add(panel,'p','ארגז הכלים לא נטען.'); }
 }

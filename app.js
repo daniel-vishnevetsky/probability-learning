@@ -1,3 +1,4 @@
+import { chapters, renderChapter } from './chapters.js';
 import { renderTools } from './tools.js';
 import { progressFor, practice } from './practice.js';
 
@@ -30,19 +31,31 @@ function button(text,action,cls) {
 function home() {
  const hero = node('section','','hero');
  hero.append(node('div','הסתברות ת׳ · גיליונות 1–3','count'),node('h1','מרחב ההסתברות'),
-  node('p',bank.length+' שאלות קצרות לשינון, זיהוי שיטות ותרגול בדרך.'),
+  node('p','סד״פים, דוגמאות פתורות ו־'+bank.length+' שאלות לתרגול.'),
   button('תרגול נסיעה · 5 דקות',()=>start('bus',5),'primary'));
+ const grid = node('div','','grid chapter-grid');
+ for (const chapter of chapters) {
+  const link = node('a', '', 'tile chapter-tile');
+  link.href = '#chapter/' + chapter.id;
+  const title = node('strong', chapter.title ?? chapter.topic);
+  const detail = node('span', chapter.intro, 'muted');
+  link.append(title, detail);
+  grid.append(link);
+ }
+ app.append(hero, node('h2', 'פרקי לימוד'), grid);
+}
+function practiceModes() {
  const grid = node('div','','grid');
  for(const [mode,title,description] of modes) {
   const tile=button('',()=>location.hash='setup/'+mode,'tile');
   tile.append(node('strong',title),node('span',description,'muted'));
   grid.append(tile);
  }
- app.append(hero,node('h2','מצבי תרגול'),grid);
+ app.append(node('h1','מצבי תרגול'),grid);
 }
-function setup(mode) {
+function setup(mode, chapter) {
  const title=modes.find(m=>m[0]===mode)?.[1];
- if(!title)return home();
+ if(!title)return practiceModes();
  const panel=node('section','','panel');
  const filters=mode==='topic'||mode==='sheet'
   ? [...new Set(bank.map(q=>q[mode]).filter(Boolean))].sort()
@@ -50,19 +63,19 @@ function setup(mode) {
  const filter=document.createElement('select');
  for (const v of filters) filter.add(new Option(mode==='sheet'?'גיליון '+v:v,v));
  const time=document.createElement('select');
- for(const n of [5,10,20,30,45,0]) time.add(new Option(n?n+' דקות':'ללא הגבלה',n));
- panel.append(node('h1',title));
- if(filters.length) {
+ for(const n of chapter ? [0,5,10,20,30,45] : [5,10,20,30,45,0]) time.add(new Option(n?n+' דקות':'ללא הגבלה',n));
+ panel.append(node('h1', chapter ? 'תרגול אמריקאי · ' + (chapter.title ?? chapter.topic) : title));
+ if(filters.length && !chapter) {
   const label=node('label',mode==='topic'?'נושא':'גיליון');
   label.append(filter);panel.append(label);
  }
  const timeLabel=node('label','זמן תרגול');
  timeLabel.append(time);
- panel.append(timeLabel,button('להתחיל',()=>start(mode,Number(time.value),filter.value),'primary'));
+ panel.append(timeLabel,button('להתחיל',()=>start(mode,Number(time.value),chapter?.topic ?? filter.value,chapter?.id),'primary'));
  app.append(panel);
 }
-function start(mode,minutes,filter='') {
- sessionStorage.setItem('prob-lab.launch',JSON.stringify({mode,minutes,filter}));
+function start(mode,minutes,filter='',chapter) {
+ sessionStorage.setItem('prob-lab.launch',JSON.stringify({mode,minutes,filter,chapter}));
  sessionStorage.removeItem('prob-lab.session');
  location.hash='practice';
 }
@@ -85,6 +98,22 @@ let cleanup;
 async function route() {
  cleanup?.();cleanup=null;app.replaceChildren();
  const page=location.hash.slice(1)||'home';
+ const active = page === 'stats' || page === 'tools' ? page
+  : page === 'modes' || page === 'practice' || page.startsWith('setup/')
+   || page.startsWith('chapter-quiz/') ? 'modes' : 'home';
+ for (const item of document.querySelectorAll('[data-view]')) {
+  if (item.dataset.view === active) item.setAttribute('aria-current','page');
+  else item.removeAttribute('aria-current');
+ }
+ const [section, id] = page.split('/');
+ const chapter = chapters.find(item => item.id === id);
+ if (section === 'chapter' && chapter) {
+  const interactive = renderChapter(app, chapter);
+  if (chapter.tool) return renderTools(interactive, chapter.tool);
+  return;
+ }
+ if (section === 'chapter-quiz' && chapter) return setup('topic', chapter);
+ if (page === 'modes') return practiceModes();
  if(page==='tools')return renderTools(app);
  if(page==='stats')return stats();
  if(page.startsWith('setup/'))return setup(page.slice(6));

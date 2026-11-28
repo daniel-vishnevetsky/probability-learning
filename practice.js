@@ -41,6 +41,8 @@ export function practice(container,bank,config) {
  const panel=document.createElement('section');
  panel.className='panel';container.append(panel);
  let timer;
+ const backLabel = config.chapter ? 'חזרה לפרק' : 'למצבי התרגול';
+ const goBack = () => { location.hash = config.chapter ? 'chapter/' + config.chapter : 'modes'; };
  function add(tag,text,parent=panel,cls='') {
   const el=document.createElement(tag);
   el.textContent=text;el.className=cls;parent.append(el);return el;
@@ -52,7 +54,7 @@ export function practice(container,bank,config) {
   clearInterval(timer);session.finished=true;save();panel.replaceChildren();
   add('h1','סיכום מקבץ');
   add('p',session.attempts?session.correct+' מתוך '+session.attempts+' תשובות נכונות ללא רמז.':'אפשר להתחיל מקבץ נוסף מהמסך הראשי.');
-  action('למצבי התרגול',()=>location.hash='home',panel,'primary');
+  action(backLabel,goBack,panel,'primary');
  }
  function show() {
   if(session.finished || (session.deadline && session.deadline<=Date.now()))return finish();
@@ -64,11 +66,11 @@ export function practice(container,bank,config) {
    if(session.ids.length)return finish();
    panel.replaceChildren();add('h1','אין שאלות למקבץ הזה');
    add('p',config.mode==='errors'?'אין כרגע שאלות שמחכות לחיזוק.':'אפשר לבחור מצב תרגול אחר.');
-   action('למצבי התרגול',()=>location.hash='home');return;
+   action(backLabel,goBack);return;
   }
   const signature=JSON.stringify([q.prompt,q.options,q.answer]);
   if(session.card?.signature!==signature) {
-   session.card={signature,order:shuffled(q.options.map((_,i)=>i)), stage:q.kind==='formula'?'recall':'choice',hint:0};
+   session.card={signature,order:shuffled(q.options.map((_,i)=>i)), stage:q.kind==='formula'&&!config.chapter?'recall':'choice',hint:0};
   }
   const card=session.card;save();
   panel.replaceChildren();
